@@ -460,6 +460,15 @@
   .mf-empty { color: var(--muted); font-size: 13px; padding: 10px 2px; }
   tr.hit { background: #fff7e6; }
   tr.hit td:first-child { box-shadow: inset 3px 0 0 #f0a500; }
+  .month-merged { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .month-merged th, .month-merged td { border: 1px solid var(--border, #e5e7eb); padding: 6px 9px; text-align: left; font-size: 13px; vertical-align: top; }
+  .month-merged thead th { background: var(--surface-2, #f6f7f9); font-weight: 700; color: var(--text-2, #555); }
+  .month-merged .c-month { font-weight: 700; white-space: nowrap; background: var(--surface-2, #f6f7f9); }
+  .month-merged .c-price { white-space: nowrap; }
+  .month-merged tr.best { background: #f3fff6; }
+  .month-merged .badge { margin-left: 4px; }
+  .stock-col { text-align: center; white-space: nowrap; }
+  .stock-note { font-size: 12px; color: var(--muted, #888); line-height: 1.6; margin-top: 8px; }
 
   /* ============ 卡片：直角、细线、无阴影 ============ */
   .card {
@@ -506,7 +515,7 @@
   /* 渠道分组：分隔竖线 + 组头居中跨列 + 淡色底 */
   .grp-sep { border-left: 1px solid var(--border-3); padding-left: 13px; }
   th.grp-sep { padding-left: 13px; }
-  th.grp-main, th.grp-ios, th.grp-hk, th.grp-coupon {
+  th.grp-main, th.grp-ios, th.grp-hk, th.grp-coupon, th.grp-stock {
     text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .12em;
     padding: 6px 8px; border-left: 1px solid var(--border-3);
     border-bottom: 1px solid var(--text); border-top-width: 2.5px;
@@ -515,6 +524,7 @@
   th.grp-ios  { color: var(--ios);  background: #e8ebf3; border-top-color: var(--ios); }
   th.grp-hk   { color: var(--hk);   background: #e4eeec; border-top-color: var(--hk); }
   th.grp-coupon { color: var(--gold-fg); background: var(--gold-bg); border-top-color: var(--gold-bd); }
+  th.grp-stock { color: var(--text); background: #eeebdf; border-top-color: var(--text); }
   .na { color: #b8b2a2; }   /* 券不适用（未达门槛） */
 
   /* 最优行 / 需抢行 */
@@ -758,6 +768,13 @@ const dataStore = {
           { discount: "0.45", qty: "223+223=446", price: 49000, base: 446 },
           { discount: "0.4",  qty: "163+163=326", price: 39000, base: 326 },
           { discount: "0.3",  qty: "104+104=208", price: 29000, base: 208 }
+        ]},
+        { month: "2026.10", rows: [
+          { discount: "0.6",  qty: "181+181=362",  price: 29000, base: 362 },
+          { discount: "0.5",  qty: "495+495=990",  price: 99000, base: 990, tag: "限时币2个月" },
+          { discount: "0.4",  qty: "205+205=410",  price: 49000, base: 410 },
+          { discount: "0.3",  qty: "104+104=208",  price: 29000, base: 208 },
+          { discount: "0.3",  qty: "72+71=143",    price: 19900, base: 143 }
         ]}
       ]}
     ]
@@ -849,11 +866,13 @@ const dataStore = {
         { qty: "470+310=780",  price: 61900, base: 780  },
         { qty: "800+600=1400", price: 98000, base: 1400, tag: "限时币2个月" }
       ]},
-      { title: "黑五（限量）", rows: [
-        { qty: "150+60=210",   price: 18900, base: 210  },
-        { qty: "300+150=450",  price: 36000, base: 450  },
-        { qty: "600+300=900",  price: 63000, base: 900  },
-        { qty: "930+720=1650", price: 99000, base: 1650, tag: "限时币2个月" }
+      { title: "黑五（限量）", isStock: true,
+        stockNote: "仅限网页版，11月某周五北京时间上午9点，每人【不限制次数】，库存耗尽即此档次没有，除特别标明限时币均有效期1个月。",
+        rows: [
+        { qty: "930+720=1650", price: 99000,  base: 1650, tag: "限时币2个月", stock2024: 5000,  stock2025: 5000  },
+        { qty: "600+300=900",  price: 63000,  base: 900,  stock2024: 7000,  stock2025: 8000  },
+        { qty: "300+150=450",  price: 36000,  base: 450,  stock2024: 10000, stock2025: 10000 },
+        { qty: "150+60=210",   price: 18900,  base: 210,  stock2024: 15000, stock2025: 10000 }
       ]}
     ]
   },
@@ -1313,25 +1332,34 @@ function renderPlatformBlock(pKey) {
       flushBuffer();
       html += `<div class="section-title">${section.title}</div>`;
       html += renderMonthFilterBar(section);
-      const colOpts = [0, 4, 5, 6];
-      const colChips = colOpts.map(n => {
-        const on = (n === monthCols) ? ' on' : '';
-        const label = n === 0 ? '自动' : (n + ' 个/行');
-        return `<button type="button" class="chip md-col${on}" data-mdcols="${n === 0 ? '' : n}">${label}</button>`;
-      }).join('');
-      html += `<div class="month-cols"><span class="mf-label">每行显示：</span>${colChips}</div>`;
       const sel = monthDiscountFilter.map(String);
       const months = sel.length
         ? sortMonthsDesc(section.months).filter(m =>
             (m.rows || []).some(r => sel.includes(String(r.discount))))
         : sortMonthsDesc(section.months);
-      const gridStyle = monthCols ? ` style="grid-template-columns: repeat(${monthCols}, minmax(0, 1fr))"` : '';
-      html += `<div class="month-grid"${gridStyle}>${months.map(m =>
-        renderMonthCard(m, platform, section.monthNote, section.grabDiscounts,
-                        sel.length ? sel : null, monthFilterOnly)
-      ).join('')}</div>`;
-      if (sel.length && !months.length) {
-        html += `<div class="mf-empty">没有月份包含选中的折扣。</div>`;
+      const inMerged = sel.length >= 1 && sel.length <= 2;
+      if (!inMerged) {
+        const colOpts = [0, 4, 5, 6];
+        const colChips = colOpts.map(n => {
+          const on = (n === monthCols) ? ' on' : '';
+          const label = n === 0 ? '自动' : (n + ' 个/行');
+          return `<button type="button" class="chip md-col${on}" data-mdcols="${n === 0 ? '' : n}">${label}</button>`;
+        }).join('');
+        html += `<div class="month-cols"><span class="mf-label">每行显示：</span>${colChips}</div>`;
+      }
+      if (inMerged) {
+        html += months.length
+          ? renderMonthFilterTable(sel, section, platform)
+          : `<div class="mf-empty">没有月份包含选中的折扣。</div>`;
+      } else {
+        const gridStyle = monthCols ? ` style="grid-template-columns: repeat(${monthCols}, minmax(0, 1fr))"` : '';
+        html += `<div class="month-grid"${gridStyle}>${months.map(m =>
+          renderMonthCard(m, platform, section.monthNote, section.grabDiscounts,
+                          sel.length ? sel : null, monthFilterOnly)
+        ).join('')}</div>`;
+        if (sel.length && !months.length) {
+          html += `<div class="mf-empty">没有月份包含选中的折扣。</div>`;
+        }
       }
     } else if (section.isSummary) {
       flushBuffer();
@@ -1556,6 +1584,8 @@ function renderSimpleTable(section, platform) {
     hkBestFlags = hkPer.map(v => Math.abs(v - min) < 0.0005);
   }
 
+  const hasStock = section.isStock || rows.some(r => r.stock2024 !== undefined);
+  const nStock = hasStock ? 2 : 0;
   const mainSep = hasDiscount || hasHk || hasIos ? ' grp-sep' : '';   // 主渠道组前是否画竖线
 
   const body = computed.map((r, i) => {
@@ -1592,6 +1622,14 @@ function renderSimpleTable(section, platform) {
         + `${hkBestFlags[i] ? '<span class="badge">Best</span>' : ''}</td>${hkPerCells}`;
     }
 
+    let stockCell = '';
+    if (hasStock) {
+      const s24 = (r.stock2024 != null) ? r.stock2024 : 0;
+      const s25 = (r.stock2025 != null) ? r.stock2025 : 0;
+      stockCell = `<td class="stock-col c-qty grp-sep">${s24.toLocaleString()}</td>`
+        + `<td class="stock-col c-qty">${s25.toLocaleString()}</td>`;
+    }
+
     const cls = [isBest ? 'best' : '', isGrab ? 'limited' : ''].filter(Boolean).join(' ');
     const sym = CURRENCY_SYMBOL[r.currency] || '';
     const qtyCell = `<td class="c-qty${mainSep}">${qtyInner}</td>`;
@@ -1607,6 +1645,7 @@ function renderSimpleTable(section, platform) {
       ${perCells}
       ${iosCell}
       ${hkCell}
+      ${stockCell}
     </tr>`;
   }).join('');
 
@@ -1623,12 +1662,12 @@ function renderSimpleTable(section, platform) {
       ${headDiscountRow}
       <th colspan="${nMain}" class="grp-main">${mainLabel}</th>
       ${hasIos ? `<th colspan="${nIos}" class="grp-ios grp-sep">iOS \u56fd\u533a</th>` : ''}
-      ${hasHk ? `<th colspan="${nHk}" class="grp-hk grp-sep">iOS \u6e2f\u533a</th>` : ''}
+      ${hasHk ? `<th colspan="${nHk}" class="grp-hk grp-sep">iOS \u6e2f\u533a</th>` : ''}${hasStock ? `<th colspan="${nStock}" class="grp-stock grp-sep">库存数</th>` : ''}
     </tr>
     <tr>
       <th class="c-qty${mainSep}">\u6570\u91cf</th><th class="c-price">Price</th>${headSpecial}${headPer}
       ${hasIos ? `<th class="ios-col c-qty grp-sep">\u6570\u91cf</th><th class="ios-col c-price">Price</th>${perLabels.map(l => `<th class="ios-col c-per">${l}</th>`).join('')}` : ''}
-      ${hasHk ? `<th class="hk-col c-qty grp-sep">\u6570\u91cf</th><th class="hk-col c-price">Price</th>${perLabels.map(l => `<th class="hk-col c-per">${l}</th>`).join('')}` : ''}
+      ${hasHk ? `<th class="hk-col c-qty grp-sep">\u6570\u91cf</th><th class="hk-col c-price">Price</th>${perLabels.map(l => `<th class="hk-col c-per">${l}</th>`).join('')}` : ''}${hasStock ? `<th class="stock-col c-qty grp-sep">2024</th><th class="stock-col c-qty">2025</th>` : ''}
     </tr>`;
 
   // 列宽：数量 / Price / Per 各渠道组同比例，组与组宽度一致
@@ -1639,12 +1678,13 @@ function renderSimpleTable(section, platform) {
     + perLabels.map(() => '<col style="width:6%">').join('');
   const hkCols = `<col style="width:10%"><col style="width:16%">`
     + perLabels.map(() => '<col style="width:6%">').join('');
-  const colgroup = `<colgroup>${hasDiscount ? '<col style="width:8%">' : ''}${mainCols}${hasIos ? iosCols : ''}${hasHk ? hkCols : ''}</colgroup>`;
+  const stockCols = '<col style="width:7%"><col style="width:7%">';
+  const colgroup = `<colgroup>${hasDiscount ? '<col style="width:8%">' : ''}${mainCols}${hasIos ? iosCols : ''}${hasHk ? hkCols : ''}${hasStock ? stockCols : ''}</colgroup>`;
 
   return `<div class="card">${section.note ? `<div class="card-note">${section.note}</div>` : ''}<table>${colgroup}
     <thead>${thead}</thead>
     <tbody>${body}</tbody>
-  </table></div>`;
+  </table>${section.stockNote ? `<div class="card-note stock-note">${section.stockNote}</div>` : ''}</div>`;
 }
 
 /* 券后价表：每组一张券，列为 Price（₩ + 实时汇率折算 ¥）+ Per/1c，并标出每组的最优档 */
@@ -1833,6 +1873,41 @@ function renderMonthFilterBar(section) {
     <label class="mf-only"><input type="checkbox" data-mdonly ${monthFilterOnly ? 'checked' : ''}/> 只看选中折扣</label>
     <span class="mf-count">${sel.length ? '共 ' + cnt + ' 个月份含选中折扣' : '共 ' + cnt + ' 个月份'}</span>
   </div>`;
+}
+
+/* 历史月份：选中 1~2 个折扣时，跨月份拼成一张无缝大表 */
+function renderMonthFilterTable(sel, section, platform) {
+  const perLabels = platform.perLabels;
+  const grabList = section.grabDiscounts || [];
+  const headPer = perLabels.map(l => `<th class="c-per">${l}</th>`).join('');
+  const rowsHtml = [];
+  sortMonthsDesc(section.months).forEach(m => {
+    const computed = m.rows.map(r => calcRow(r, platform.currency));
+    const bestFlags = markBest(computed, 0);
+    const matched = [];
+    m.rows.forEach((r, i) => {
+      if (sel.includes(String(r.discount))) matched.push({ r, c: computed[i], best: bestFlags[i] });
+    });
+    if (!matched.length) return;
+    matched.forEach((e, j) => {
+      const r = e.r, c = e.c;
+      const isGrab = r.limited || grabList.includes(String(r.discount));
+      const perCells = c.perArr.map(p => `<td class="c-per">${p.toFixed(2)}</td>`).join('');
+      const monthCell = j === 0 ? `<td class="c-month" rowspan="${matched.length}">${m.month}</td>` : '';
+      rowsHtml.push(`<tr class="${e.best ? 'best' : ''}${isGrab ? ' limited' : ''}">
+        ${monthCell}
+        <td class="c-text">${fmtDiscount(r.discount)}${isGrab ? '<span class="tag limited">需抢</span>' : ''}${r.tag ? `<span class="tag gold">${r.tag}</span>` : ''}${e.best ? '<span class="badge">Best</span>' : ''}</td>
+        <td class="c-qty">${r.qty}</td>
+        <td class="c-price">₩${r.price.toLocaleString()}<br><span class="price-num">≈ <span class="cny">¥${c.cny.toFixed(2)}</span></span></td>
+        ${perCells}
+      </tr>`);
+    });
+  });
+  if (!rowsHtml.length) return '';
+  return `<div class="card"><table class="month-merged">
+    <thead><tr><th class="c-month">月份</th><th class="c-text">折扣</th><th class="c-qty">数量</th><th class="c-price">Price</th>${headPer}</tr></thead>
+    <tbody>${rowsHtml.join('')}</tbody>
+  </table></div>`;
 }
 
 /* 历史月份 */
